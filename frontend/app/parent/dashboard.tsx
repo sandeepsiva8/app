@@ -350,14 +350,48 @@ const styles = StyleSheet.create({
   childStatusSelected: {
     color: '#E5E5EA',
   },
-  mapContainer: {
-    height: 300,
+  locationCard: {
+    backgroundColor: '#fff',
     borderRadius: 12,
-    overflow: 'hidden',
+    padding: 16,
     marginBottom: 12,
   },
-  map: {
+  coordinatesContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  coordinates: {
     flex: 1,
+    marginLeft: 16,
+  },
+  coordinateLabel: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+    marginTop: 8,
+  },
+  coordinateValue: {
+    fontSize: 16,
+    color: '#333',
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  mapLinkButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f0f8ff',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#007AFF',
+  },
+  mapLinkText: {
+    fontSize: 14,
+    color: '#007AFF',
+    fontWeight: '500',
+    marginLeft: 8,
   },
   locationInfo: {
     backgroundColor: '#fff',
