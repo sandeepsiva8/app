@@ -312,11 +312,18 @@ async def get_alerts(device_id: str, unread_only: bool = False):
 @api_router.put("/alerts/{alert_id}/read")
 async def mark_alert_read(alert_id: str):
     from bson import ObjectId
-    await db.alerts.update_one(
-        {"_id": ObjectId(alert_id)},
-        {"$set": {"read": True}}
-    )
-    return {"message": "Alert marked as read"}
+    from bson.errors import InvalidId
+    
+    try:
+        result = await db.alerts.update_one(
+            {"_id": ObjectId(alert_id)},
+            {"$set": {"read": True}}
+        )
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Alert not found")
+        return {"message": "Alert marked as read"}
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid alert ID format")
 
 # Include the router in the main app
 app.include_router(api_router)
