@@ -1,0 +1,112 @@
+diff --git a/frontend/app/parent/dashboard.tsx b/frontend/app/parent/dashboard.tsx
+index b2cdfaf..b9c5d48 100644
+--- a/frontend/app/parent/dashboard.tsx
++++ b/frontend/app/parent/dashboard.tsx
+@@ -201,32 +201,30 @@ export default function ParentDashboard() {
+         {selectedChild && currentLocation && (
+           <View style={styles.section}>
+             <Text style={styles.sectionTitle}>Current Location</Text>
+-            <View style={styles.mapContainer}>
+-              <MapView
+-                style={styles.map}
+-                provider={PROVIDER_DEFAULT}
+-                initialRegion={{
+-                  latitude: currentLocation.latitude,
+-                  longitude: currentLocation.longitude,
+-                  latitudeDelta: 0.01,
+-                  longitudeDelta: 0.01,
+-                }}
+-                region={{
+-                  latitude: currentLocation.latitude,
+-                  longitude: currentLocation.longitude,
+-                  latitudeDelta: 0.01,
+-                  longitudeDelta: 0.01,
++            <View style={styles.locationCard}>
++              <View style={styles.coordinatesContainer}>
++                <Ionicons name="location" size={48} color="#007AFF" />
++                <View style={styles.coordinates}>
++                  <Text style={styles.coordinateLabel}>Latitude</Text>
++                  <Text style={styles.coordinateValue}>
++                    {currentLocation.latitude.toFixed(6)}
++                  </Text>
++                  <Text style={styles.coordinateLabel}>Longitude</Text>
++                  <Text style={styles.coordinateValue}>
++                    {currentLocation.longitude.toFixed(6)}
++                  </Text>
++                </View>
++              </View>
++              <TouchableOpacity
++                style={styles.mapLinkButton}
++                onPress={() => {
++                  const url = `https://www.google.com/maps?q=${currentLocation.latitude},${currentLocation.longitude}`;
++                  Alert.alert('Open in Maps', `View location at:\n${url}`);
+                 }}
+               >
+-                <Marker
+-                  coordinate={{
+-                    latitude: currentLocation.latitude,
+-                    longitude: currentLocation.longitude,
+-                  }}
+-                  title={selectedChild.device_name}
+-                  description="Current location"
+-                />
+-              </MapView>
++                <Ionicons name="map" size={20} color="#007AFF" />
++                <Text style={styles.mapLinkText}>Open in Google Maps</Text>
++              </TouchableOpacity>
+             </View>
+             <View style={styles.locationInfo}>
+               <View style={styles.locationInfoRow}>
+@@ -352,14 +350,48 @@ const styles = StyleSheet.create({
+   childStatusSelected: {
+     color: '#E5E5EA',
+   },
+-  mapContainer: {
+-    height: 300,
++  locationCard: {
++    backgroundColor: '#fff',
+     borderRadius: 12,
+-    overflow: 'hidden',
++    padding: 16,
+     marginBottom: 12,
+   },
+-  map: {
++  coordinatesContainer: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    marginBottom: 16,
++  },
++  coordinates: {
+     flex: 1,
++    marginLeft: 16,
++  },
++  coordinateLabel: {
++    fontSize: 12,
++    color: '#666',
++    fontWeight: '500',
++    marginTop: 8,
++  },
++  coordinateValue: {
++    fontSize: 16,
++    color: '#333',
++    fontWeight: '600',
++    marginTop: 2,
++  },
++  mapLinkButton: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    justifyContent: 'center',
++    backgroundColor: '#f0f8ff',
++    borderRadius: 8,
++    padding: 12,
++    borderWidth: 1,
++    borderColor: '#007AFF',
++  },
++  mapLinkText: {
++    fontSize: 14,
++    color: '#007AFF',
++    fontWeight: '500',
++    marginLeft: 8,
+   },
+   locationInfo: {
+     backgroundColor: '#fff',
