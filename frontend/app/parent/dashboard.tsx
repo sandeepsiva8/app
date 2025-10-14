@@ -201,32 +201,30 @@ export default function ParentDashboard() {
         {selectedChild && currentLocation && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Current Location</Text>
-            <View style={styles.mapContainer}>
-              <MapView
-                style={styles.map}
-                provider={PROVIDER_DEFAULT}
-                initialRegion={{
-                  latitude: currentLocation.latitude,
-                  longitude: currentLocation.longitude,
-                  latitudeDelta: 0.01,
-                  longitudeDelta: 0.01,
-                }}
-                region={{
-                  latitude: currentLocation.latitude,
-                  longitude: currentLocation.longitude,
-                  latitudeDelta: 0.01,
-                  longitudeDelta: 0.01,
+            <View style={styles.locationCard}>
+              <View style={styles.coordinatesContainer}>
+                <Ionicons name="location" size={48} color="#007AFF" />
+                <View style={styles.coordinates}>
+                  <Text style={styles.coordinateLabel}>Latitude</Text>
+                  <Text style={styles.coordinateValue}>
+                    {currentLocation.latitude.toFixed(6)}
+                  </Text>
+                  <Text style={styles.coordinateLabel}>Longitude</Text>
+                  <Text style={styles.coordinateValue}>
+                    {currentLocation.longitude.toFixed(6)}
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.mapLinkButton}
+                onPress={() => {
+                  const url = `https://www.google.com/maps?q=${currentLocation.latitude},${currentLocation.longitude}`;
+                  Alert.alert('Open in Maps', `View location at:\n${url}`);
                 }}
               >
-                <Marker
-                  coordinate={{
-                    latitude: currentLocation.latitude,
-                    longitude: currentLocation.longitude,
-                  }}
-                  title={selectedChild.device_name}
-                  description="Current location"
-                />
-              </MapView>
+                <Ionicons name="map" size={20} color="#007AFF" />
+                <Text style={styles.mapLinkText}>Open in Google Maps</Text>
+              </TouchableOpacity>
             </View>
             <View style={styles.locationInfo}>
               <View style={styles.locationInfoRow}>
