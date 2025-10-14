@@ -279,13 +279,18 @@ async def get_geofences(device_id: str):
 @api_router.delete("/geofences/{device_id}/{geofence_id}")
 async def delete_geofence(device_id: str, geofence_id: str):
     from bson import ObjectId
-    result = await db.geofences.delete_one({
-        "_id": ObjectId(geofence_id),
-        "device_id": device_id
-    })
-    if result.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="Geofence not found")
-    return {"message": "Geofence deleted"}
+    from bson.errors import InvalidId
+    
+    try:
+        result = await db.geofences.delete_one({
+            "_id": ObjectId(geofence_id),
+            "device_id": device_id
+        })
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Geofence not found")
+        return {"message": "Geofence deleted"}
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid geofence ID format")
 
 # Alerts
 @api_router.post("/alerts")
