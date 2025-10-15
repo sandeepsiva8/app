@@ -1,321 +1,351 @@
-diff --git a/backend/server.py b/backend/server.py
-index 4de8125..c52dc12 100644
---- a/backend/server.py
-+++ b/backend/server.py
-@@ -279,13 +279,18 @@ async def get_geofences(device_id: str):
- @api_router.delete("/geofences/{device_id}/{geofence_id}")
- async def delete_geofence(device_id: str, geofence_id: str):
-     from bson import ObjectId
--    result = await db.geofences.delete_one({
--        "_id": ObjectId(geofence_id),
--        "device_id": device_id
--    })
--    if result.deleted_count == 0:
--        raise HTTPException(status_code=404, detail="Geofence not found")
--    return {"message": "Geofence deleted"}
-+    from bson.errors import InvalidId
-+    
-+    try:
-+        result = await db.geofences.delete_one({
-+            "_id": ObjectId(geofence_id),
-+            "device_id": device_id
-+        })
-+        if result.deleted_count == 0:
-+            raise HTTPException(status_code=404, detail="Geofence not found")
-+        return {"message": "Geofence deleted"}
-+    except InvalidId:
-+        raise HTTPException(status_code=400, detail="Invalid geofence ID format")
+diff --git a/frontend/app/parent/settings.tsx b/frontend/app/parent/settings.tsx
+index 6a1f6ba..a4f45d8 100644
+--- a/frontend/app/parent/settings.tsx
++++ b/frontend/app/parent/settings.tsx
+@@ -118,6 +118,20 @@ export default function ParentSettings() {
+           </View>
+         </View>
  
- # Alerts
- @api_router.post("/alerts")
-@@ -307,11 +312,18 @@ async def get_alerts(device_id: str, unread_only: bool = False):
- @api_router.put("/alerts/{alert_id}/read")
- async def mark_alert_read(alert_id: str):
-     from bson import ObjectId
--    await db.alerts.update_one(
--        {"_id": ObjectId(alert_id)},
--        {"$set": {"read": True}}
--    )
--    return {"message": "Alert marked as read"}
-+    from bson.errors import InvalidId
-+    
-+    try:
-+        result = await db.alerts.update_one(
-+            {"_id": ObjectId(alert_id)},
-+            {"$set": {"read": True}}
-+        )
-+        if result.matched_count == 0:
-+            raise HTTPException(status_code=404, detail="Alert not found")
-+        return {"message": "Alert marked as read"}
-+    except InvalidId:
-+        raise HTTPException(status_code=400, detail="Invalid alert ID format")
- 
- # Include the router in the main app
- app.include_router(api_router)
++        {/* Device Pairing */}
++        <View style={styles.section}>
++          <Text style={styles.sectionTitle}>Device Management</Text>
++          <TouchableOpacity
++            style={styles.actionButton}
++            onPress={() => router.push('/parent/pair-device')}
++          >
++            <Ionicons name="link-outline" size={24} color="#007AFF" />
++            <Text style={[styles.actionText, { color: '#007AFF' }]}>
++              Pair New Child Device
++            </Text>
++          </TouchableOpacity>
++        </View>
++
+         {/* Actions */}
+         <View style={styles.section}>
+           <TouchableOpacity style={styles.actionButton} onPress={clearData}>
 diff --git a/model.patch b/model.patch
-index d0569ac..e69de29 100644
+index 415ba6a..e69de29 100644
 --- a/model.patch
 +++ b/model.patch
-@@ -1,112 +0,0 @@
--diff --git a/frontend/app/parent/dashboard.tsx b/frontend/app/parent/dashboard.tsx
--index b2cdfaf..b9c5d48 100644
----- a/frontend/app/parent/dashboard.tsx
--+++ b/frontend/app/parent/dashboard.tsx
--@@ -201,32 +201,30 @@ export default function ParentDashboard() {
--         {selectedChild && currentLocation && (
--           <View style={styles.section}>
--             <Text style={styles.sectionTitle}>Current Location</Text>
---            <View style={styles.mapContainer}>
---              <MapView
---                style={styles.map}
---                provider={PROVIDER_DEFAULT}
---                initialRegion={{
---                  latitude: currentLocation.latitude,
---                  longitude: currentLocation.longitude,
---                  latitudeDelta: 0.01,
---                  longitudeDelta: 0.01,
---                }}
---                region={{
---                  latitude: currentLocation.latitude,
---                  longitude: currentLocation.longitude,
---                  latitudeDelta: 0.01,
---                  longitudeDelta: 0.01,
--+            <View style={styles.locationCard}>
--+              <View style={styles.coordinatesContainer}>
--+                <Ionicons name="location" size={48} color="#007AFF" />
--+                <View style={styles.coordinates}>
--+                  <Text style={styles.coordinateLabel}>Latitude</Text>
--+                  <Text style={styles.coordinateValue}>
--+                    {currentLocation.latitude.toFixed(6)}
--+                  </Text>
--+                  <Text style={styles.coordinateLabel}>Longitude</Text>
--+                  <Text style={styles.coordinateValue}>
--+                    {currentLocation.longitude.toFixed(6)}
--+                  </Text>
--+                </View>
--+              </View>
--+              <TouchableOpacity
--+                style={styles.mapLinkButton}
--+                onPress={() => {
--+                  const url = `https://www.google.com/maps?q=${currentLocation.latitude},${currentLocation.longitude}`;
--+                  Alert.alert('Open in Maps', `View location at:\n${url}`);
--                 }}
--               >
---                <Marker
---                  coordinate={{
---                    latitude: currentLocation.latitude,
---                    longitude: currentLocation.longitude,
---                  }}
---                  title={selectedChild.device_name}
---                  description="Current location"
---                />
---              </MapView>
--+                <Ionicons name="map" size={20} color="#007AFF" />
--+                <Text style={styles.mapLinkText}>Open in Google Maps</Text>
--+              </TouchableOpacity>
--             </View>
--             <View style={styles.locationInfo}>
--               <View style={styles.locationInfoRow}>
--@@ -352,14 +350,48 @@ const styles = StyleSheet.create({
--   childStatusSelected: {
--     color: '#E5E5EA',
--   },
---  mapContainer: {
---    height: 300,
--+  locationCard: {
--+    backgroundColor: '#fff',
--     borderRadius: 12,
---    overflow: 'hidden',
--+    padding: 16,
--     marginBottom: 12,
--   },
---  map: {
--+  coordinatesContainer: {
--+    flexDirection: 'row',
--+    alignItems: 'center',
--+    marginBottom: 16,
--+  },
--+  coordinates: {
--     flex: 1,
--+    marginLeft: 16,
--+  },
--+  coordinateLabel: {
--+    fontSize: 12,
--+    color: '#666',
--+    fontWeight: '500',
--+    marginTop: 8,
--+  },
--+  coordinateValue: {
--+    fontSize: 16,
--+    color: '#333',
--+    fontWeight: '600',
--+    marginTop: 2,
--+  },
--+  mapLinkButton: {
--+    flexDirection: 'row',
--+    alignItems: 'center',
--+    justifyContent: 'center',
--+    backgroundColor: '#f0f8ff',
--+    borderRadius: 8,
--+    padding: 12,
--+    borderWidth: 1,
--+    borderColor: '#007AFF',
--+  },
--+  mapLinkText: {
--+    fontSize: 14,
--+    color: '#007AFF',
--+    fontWeight: '500',
--+    marginLeft: 8,
--   },
--   locationInfo: {
--     backgroundColor: '#fff',
-diff --git a/test_result.md b/test_result.md
-index 9b887a9..81cc7a5 100644
---- a/test_result.md
-+++ b/test_result.md
-@@ -107,87 +107,108 @@ user_problem_statement: "Family Safety Tracking App - Mobile application to trac
- backend:
-   - task: "Device Registration API"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented device registration endpoint (POST /api/devices/register) with device_id, device_name, mode, and parent_device_id fields. Supports both create and update operations."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All device registration flows working correctly. Tested parent/child device registration, device updates, device info retrieval, and child devices listing. All endpoints returning correct responses and data persistence verified."
- 
-   - task: "Location Tracking APIs"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented location endpoints: POST /api/locations (save location), GET /api/locations/{device_id}/latest, GET /api/locations/{device_id}/history. Stores latitude, longitude, accuracy, speed, heading with timestamps."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All location tracking functionality working correctly. Tested location saving with realistic GPS coordinates, latest location retrieval, location history (50 points), edge cases with high speed/low accuracy values. All data stored and retrieved correctly with proper timestamps."
- 
-   - task: "Contacts Management APIs"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented contacts endpoints: POST /api/contacts/batch (batch upload contacts), GET /api/contacts/{device_id}. Stores contact_id, name, phone_numbers, emails arrays."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All contacts management functionality working correctly. Tested batch upload with realistic contact data, multiple phone numbers/emails per contact, contact replacement (old contacts properly deleted), empty contacts handling. All CRUD operations verified."
- 
-   - task: "Gallery Metadata APIs"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented media endpoints: POST /api/media/batch (batch upload metadata), GET /api/media/{device_id}. Stores media metadata including filename, type, dimensions, location coordinates. No actual images stored, only metadata."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All gallery metadata functionality working correctly. Tested batch upload of photo/video metadata, proper handling of media with/without location data, dimensions and duration storage, empty media arrays. All metadata stored and retrieved correctly."
- 
-   - task: "Geofencing APIs"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "medium"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented geofence endpoints: POST /api/geofences (create), GET /api/geofences/{device_id}, DELETE /api/geofences/{device_id}/{geofence_id}. Stores geofence name, center coordinates, and radius."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All geofencing functionality working correctly. Tested geofence creation with realistic locations (Home, School, Grandma's House), geofence listing, geofence deletion with proper verification. Fixed minor issue with invalid ObjectId error handling (now returns 400 instead of 500)."
- 
-   - task: "Alerts System APIs"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "medium"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented alerts endpoints: POST /api/alerts (create), GET /api/alerts/{device_id}, PUT /api/alerts/{alert_id}/read. Supports different alert types (geofence_enter, geofence_exit, new_contact) with read/unread status."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All alerts system functionality working correctly. Tested alert creation for different types (geofence_enter, geofence_exit, new_contact), alert retrieval (all and unread only), marking alerts as read with proper status verification. Enhanced error handling for invalid alert IDs."
- 
-   - task: "Get Child Devices API"
-     implemented: true
--    working: "NA"
-+    working: true
-     file: "/app/backend/server.py"
-     stuck_count: 0
-     priority: "high"
--    needs_retesting: true
-+    needs_retesting: false
-     status_history:
-       - working: "NA"
-         agent: "main"
-         comment: "Implemented GET /api/devices/parent/{parent_id}/children to fetch all child devices linked to a parent device."
-+      - working: true
-+        agent: "testing"
-+        comment: "✅ COMPREHENSIVE TESTING PASSED: Child devices API working correctly. Tested retrieval of multiple child devices linked to parent, proper parent-child relationships maintained, correct device count returned."
- 
- frontend:
-   - task: "Mode Selection Screen"
-@@ -269,15 +290,13 @@ metadata:
-   run_ui: false
- 
- test_plan:
--  current_focus:
--    - "Device Registration API"
--    - "Location Tracking APIs"
--    - "Contacts Management APIs"
--    - "Gallery Metadata APIs"
-+  current_focus: []
-   stuck_tasks: []
--  test_all: true
-+  test_all: false
-   test_priority: "high_first"
- 
- agent_communication:
-   - agent: "main"
--    message: "Initial MVP implementation complete. All backend APIs implemented with MongoDB storage. Frontend has full parent/child mode support with location tracking, contacts sync, and gallery metadata. Background location tracking configured. Ready for backend API testing. Note: Maps removed due to web compatibility - using coordinate display instead."
-\ No newline at end of file
-+    message: "Initial MVP implementation complete. All backend APIs implemented with MongoDB storage. Frontend has full parent/child mode support with location tracking, contacts sync, and gallery metadata. Background location tracking configured. Ready for backend API testing. Note: Maps removed due to web compatibility - using coordinate display instead."
-+  - agent: "testing"
-+    message: "✅ BACKEND TESTING COMPLETE: Comprehensive testing of all 7 backend API endpoints completed successfully. All core functionality working correctly including device registration, location tracking, contacts management, gallery metadata, geofencing, and alerts system. Fixed 2 minor error handling issues (invalid ObjectId handling in geofence deletion and alert read endpoints). 40/41 tests passed (97.6% success rate). All CRUD operations verified with realistic test data. MongoDB storage and data persistence confirmed. Backend APIs are production-ready."
-\ No newline at end of file
+@@ -1,321 +0,0 @@
+-diff --git a/backend/server.py b/backend/server.py
+-index 4de8125..c52dc12 100644
+---- a/backend/server.py
+-+++ b/backend/server.py
+-@@ -279,13 +279,18 @@ async def get_geofences(device_id: str):
+- @api_router.delete("/geofences/{device_id}/{geofence_id}")
+- async def delete_geofence(device_id: str, geofence_id: str):
+-     from bson import ObjectId
+--    result = await db.geofences.delete_one({
+--        "_id": ObjectId(geofence_id),
+--        "device_id": device_id
+--    })
+--    if result.deleted_count == 0:
+--        raise HTTPException(status_code=404, detail="Geofence not found")
+--    return {"message": "Geofence deleted"}
+-+    from bson.errors import InvalidId
+-+    
+-+    try:
+-+        result = await db.geofences.delete_one({
+-+            "_id": ObjectId(geofence_id),
+-+            "device_id": device_id
+-+        })
+-+        if result.deleted_count == 0:
+-+            raise HTTPException(status_code=404, detail="Geofence not found")
+-+        return {"message": "Geofence deleted"}
+-+    except InvalidId:
+-+        raise HTTPException(status_code=400, detail="Invalid geofence ID format")
+- 
+- # Alerts
+- @api_router.post("/alerts")
+-@@ -307,11 +312,18 @@ async def get_alerts(device_id: str, unread_only: bool = False):
+- @api_router.put("/alerts/{alert_id}/read")
+- async def mark_alert_read(alert_id: str):
+-     from bson import ObjectId
+--    await db.alerts.update_one(
+--        {"_id": ObjectId(alert_id)},
+--        {"$set": {"read": True}}
+--    )
+--    return {"message": "Alert marked as read"}
+-+    from bson.errors import InvalidId
+-+    
+-+    try:
+-+        result = await db.alerts.update_one(
+-+            {"_id": ObjectId(alert_id)},
+-+            {"$set": {"read": True}}
+-+        )
+-+        if result.matched_count == 0:
+-+            raise HTTPException(status_code=404, detail="Alert not found")
+-+        return {"message": "Alert marked as read"}
+-+    except InvalidId:
+-+        raise HTTPException(status_code=400, detail="Invalid alert ID format")
+- 
+- # Include the router in the main app
+- app.include_router(api_router)
+-diff --git a/model.patch b/model.patch
+-index d0569ac..e69de29 100644
+---- a/model.patch
+-+++ b/model.patch
+-@@ -1,112 +0,0 @@
+--diff --git a/frontend/app/parent/dashboard.tsx b/frontend/app/parent/dashboard.tsx
+--index b2cdfaf..b9c5d48 100644
+----- a/frontend/app/parent/dashboard.tsx
+--+++ b/frontend/app/parent/dashboard.tsx
+--@@ -201,32 +201,30 @@ export default function ParentDashboard() {
+--         {selectedChild && currentLocation && (
+--           <View style={styles.section}>
+--             <Text style={styles.sectionTitle}>Current Location</Text>
+---            <View style={styles.mapContainer}>
+---              <MapView
+---                style={styles.map}
+---                provider={PROVIDER_DEFAULT}
+---                initialRegion={{
+---                  latitude: currentLocation.latitude,
+---                  longitude: currentLocation.longitude,
+---                  latitudeDelta: 0.01,
+---                  longitudeDelta: 0.01,
+---                }}
+---                region={{
+---                  latitude: currentLocation.latitude,
+---                  longitude: currentLocation.longitude,
+---                  latitudeDelta: 0.01,
+---                  longitudeDelta: 0.01,
+--+            <View style={styles.locationCard}>
+--+              <View style={styles.coordinatesContainer}>
+--+                <Ionicons name="location" size={48} color="#007AFF" />
+--+                <View style={styles.coordinates}>
+--+                  <Text style={styles.coordinateLabel}>Latitude</Text>
+--+                  <Text style={styles.coordinateValue}>
+--+                    {currentLocation.latitude.toFixed(6)}
+--+                  </Text>
+--+                  <Text style={styles.coordinateLabel}>Longitude</Text>
+--+                  <Text style={styles.coordinateValue}>
+--+                    {currentLocation.longitude.toFixed(6)}
+--+                  </Text>
+--+                </View>
+--+              </View>
+--+              <TouchableOpacity
+--+                style={styles.mapLinkButton}
+--+                onPress={() => {
+--+                  const url = `https://www.google.com/maps?q=${currentLocation.latitude},${currentLocation.longitude}`;
+--+                  Alert.alert('Open in Maps', `View location at:\n${url}`);
+--                 }}
+--               >
+---                <Marker
+---                  coordinate={{
+---                    latitude: currentLocation.latitude,
+---                    longitude: currentLocation.longitude,
+---                  }}
+---                  title={selectedChild.device_name}
+---                  description="Current location"
+---                />
+---              </MapView>
+--+                <Ionicons name="map" size={20} color="#007AFF" />
+--+                <Text style={styles.mapLinkText}>Open in Google Maps</Text>
+--+              </TouchableOpacity>
+--             </View>
+--             <View style={styles.locationInfo}>
+--               <View style={styles.locationInfoRow}>
+--@@ -352,14 +350,48 @@ const styles = StyleSheet.create({
+--   childStatusSelected: {
+--     color: '#E5E5EA',
+--   },
+---  mapContainer: {
+---    height: 300,
+--+  locationCard: {
+--+    backgroundColor: '#fff',
+--     borderRadius: 12,
+---    overflow: 'hidden',
+--+    padding: 16,
+--     marginBottom: 12,
+--   },
+---  map: {
+--+  coordinatesContainer: {
+--+    flexDirection: 'row',
+--+    alignItems: 'center',
+--+    marginBottom: 16,
+--+  },
+--+  coordinates: {
+--     flex: 1,
+--+    marginLeft: 16,
+--+  },
+--+  coordinateLabel: {
+--+    fontSize: 12,
+--+    color: '#666',
+--+    fontWeight: '500',
+--+    marginTop: 8,
+--+  },
+--+  coordinateValue: {
+--+    fontSize: 16,
+--+    color: '#333',
+--+    fontWeight: '600',
+--+    marginTop: 2,
+--+  },
+--+  mapLinkButton: {
+--+    flexDirection: 'row',
+--+    alignItems: 'center',
+--+    justifyContent: 'center',
+--+    backgroundColor: '#f0f8ff',
+--+    borderRadius: 8,
+--+    padding: 12,
+--+    borderWidth: 1,
+--+    borderColor: '#007AFF',
+--+  },
+--+  mapLinkText: {
+--+    fontSize: 14,
+--+    color: '#007AFF',
+--+    fontWeight: '500',
+--+    marginLeft: 8,
+--   },
+--   locationInfo: {
+--     backgroundColor: '#fff',
+-diff --git a/test_result.md b/test_result.md
+-index 9b887a9..81cc7a5 100644
+---- a/test_result.md
+-+++ b/test_result.md
+-@@ -107,87 +107,108 @@ user_problem_statement: "Family Safety Tracking App - Mobile application to trac
+- backend:
+-   - task: "Device Registration API"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented device registration endpoint (POST /api/devices/register) with device_id, device_name, mode, and parent_device_id fields. Supports both create and update operations."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All device registration flows working correctly. Tested parent/child device registration, device updates, device info retrieval, and child devices listing. All endpoints returning correct responses and data persistence verified."
+- 
+-   - task: "Location Tracking APIs"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented location endpoints: POST /api/locations (save location), GET /api/locations/{device_id}/latest, GET /api/locations/{device_id}/history. Stores latitude, longitude, accuracy, speed, heading with timestamps."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All location tracking functionality working correctly. Tested location saving with realistic GPS coordinates, latest location retrieval, location history (50 points), edge cases with high speed/low accuracy values. All data stored and retrieved correctly with proper timestamps."
+- 
+-   - task: "Contacts Management APIs"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented contacts endpoints: POST /api/contacts/batch (batch upload contacts), GET /api/contacts/{device_id}. Stores contact_id, name, phone_numbers, emails arrays."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All contacts management functionality working correctly. Tested batch upload with realistic contact data, multiple phone numbers/emails per contact, contact replacement (old contacts properly deleted), empty contacts handling. All CRUD operations verified."
+- 
+-   - task: "Gallery Metadata APIs"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented media endpoints: POST /api/media/batch (batch upload metadata), GET /api/media/{device_id}. Stores media metadata including filename, type, dimensions, location coordinates. No actual images stored, only metadata."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All gallery metadata functionality working correctly. Tested batch upload of photo/video metadata, proper handling of media with/without location data, dimensions and duration storage, empty media arrays. All metadata stored and retrieved correctly."
+- 
+-   - task: "Geofencing APIs"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "medium"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented geofence endpoints: POST /api/geofences (create), GET /api/geofences/{device_id}, DELETE /api/geofences/{device_id}/{geofence_id}. Stores geofence name, center coordinates, and radius."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All geofencing functionality working correctly. Tested geofence creation with realistic locations (Home, School, Grandma's House), geofence listing, geofence deletion with proper verification. Fixed minor issue with invalid ObjectId error handling (now returns 400 instead of 500)."
+- 
+-   - task: "Alerts System APIs"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "medium"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented alerts endpoints: POST /api/alerts (create), GET /api/alerts/{device_id}, PUT /api/alerts/{alert_id}/read. Supports different alert types (geofence_enter, geofence_exit, new_contact) with read/unread status."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ COMPREHENSIVE TESTING PASSED: All alerts system functionality working correctly. Tested alert creation for different types (geofence_enter, geofence_exit, new_contact), alert retrieval (all and unread only), marking alerts as read with proper status verification. Enhanced error handling for invalid alert IDs."
+- 
+-   - task: "Get Child Devices API"
+-     implemented: true
+--    working: "NA"
+-+    working: true
+-     file: "/app/backend/server.py"
+-     stuck_count: 0
+-     priority: "high"
+--    needs_retesting: true
+-+    needs_retesting: false
+-     status_history:
+-       - working: "NA"
+-         agent: "main"
+-         comment: "Implemented GET /api/devices/parent/{parent_id}/children to fetch all child devices linked to a parent device."
+-+      - working: true
+-+        agent: "testing"
+-+        comment: "✅ COMPREHENSIVE TESTING PASSED: Child devices API working correctly. Tested retrieval of multiple child devices linked to parent, proper parent-child relationships maintained, correct device count returned."
+- 
+- frontend:
+-   - task: "Mode Selection Screen"
+-@@ -269,15 +290,13 @@ metadata:
+-   run_ui: false
+- 
+- test_plan:
+--  current_focus:
+--    - "Device Registration API"
+--    - "Location Tracking APIs"
+--    - "Contacts Management APIs"
+--    - "Gallery Metadata APIs"
+-+  current_focus: []
+-   stuck_tasks: []
+--  test_all: true
+-+  test_all: false
+-   test_priority: "high_first"
+- 
+- agent_communication:
+-   - agent: "main"
+--    message: "Initial MVP implementation complete. All backend APIs implemented with MongoDB storage. Frontend has full parent/child mode support with location tracking, contacts sync, and gallery metadata. Background location tracking configured. Ready for backend API testing. Note: Maps removed due to web compatibility - using coordinate display instead."
+-\ No newline at end of file
+-+    message: "Initial MVP implementation complete. All backend APIs implemented with MongoDB storage. Frontend has full parent/child mode support with location tracking, contacts sync, and gallery metadata. Background location tracking configured. Ready for backend API testing. Note: Maps removed due to web compatibility - using coordinate display instead."
+-+  - agent: "testing"
+-+    message: "✅ BACKEND TESTING COMPLETE: Comprehensive testing of all 7 backend API endpoints completed successfully. All core functionality working correctly including device registration, location tracking, contacts management, gallery metadata, geofencing, and alerts system. Fixed 2 minor error handling issues (invalid ObjectId handling in geofence deletion and alert read endpoints). 40/41 tests passed (97.6% success rate). All CRUD operations verified with realistic test data. MongoDB storage and data persistence confirmed. Backend APIs are production-ready."
+-\ No newline at end of file
