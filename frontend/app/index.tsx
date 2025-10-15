@@ -8,6 +8,8 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  KeyboardAvoidingView,
+  ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
@@ -16,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 export default function Index() {
   const [deviceName, setDeviceName] = useState('');
+  const [parentDeviceId, setParentDeviceId] = useState('');
   const [selectedMode, setSelectedMode] = useState<'parent' | 'child' | null>(null);
   const [loading, setLoading] = useState(true);
   const [registering, setRegistering] = useState(false);
@@ -62,6 +65,11 @@ export default function Index() {
       return;
     }
 
+    if (selectedMode === 'child' && !parentDeviceId.trim()) {
+      Alert.alert('Error', 'Please enter Parent Device ID to connect');
+      return;
+    }
+
     setRegistering(true);
 
     try {
@@ -71,10 +79,6 @@ export default function Index() {
         deviceId = `device_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         await AsyncStorage.setItem('device_id', deviceId);
       }
-
-      // For child mode, get parent device ID (for now, using a default)
-      // In production, this would be through QR code or pairing
-      const parentDeviceId = selectedMode === 'child' ? 'parent_default' : null;
 
       // Register device with backend
       const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -87,7 +91,7 @@ export default function Index() {
           device_id: deviceId,
           device_name: deviceName,
           mode: selectedMode,
-          parent_device_id: parentDeviceId,
+          parent_device_id: selectedMode === 'child' ? parentDeviceId.trim() : null,
         }),
       });
 
@@ -95,9 +99,12 @@ export default function Index() {
         throw new Error('Failed to register device');
       }
 
-      // Save mode to AsyncStorage
+      // Save mode and parent ID to AsyncStorage
       await AsyncStorage.setItem('device_mode', selectedMode);
       await AsyncStorage.setItem('device_name', deviceName);
+      if (selectedMode === 'child') {
+        await AsyncStorage.setItem('parent_device_id', parentDeviceId.trim());
+      }
 
       // Navigate to appropriate screen
       if (selectedMode === 'parent') {
@@ -107,7 +114,7 @@ export default function Index() {
       }
     } catch (error) {
       console.error('Registration error:', error);
-      Alert.alert('Error', 'Failed to register device. Please try again.');
+      Alert.alert('Error', 'Failed to register device. Please check the Parent Device ID and try again.');
     } finally {
       setRegistering(false);
     }
@@ -122,111 +129,137 @@ export default function Index() {
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Ionicons name="shield-checkmark" size={60} color="#007AFF" />
-        <Text style={styles.title}>Family Safety Tracker</Text>
-        <Text style={styles.subtitle}>Choose your device mode</Text>
-      </View>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <Ionicons name="shield-checkmark" size={60} color="#007AFF" />
+          <Text style={styles.title}>Family Safety Tracker</Text>
+          <Text style={styles.subtitle}>Choose your device mode</Text>
+        </View>
 
-      <View style={styles.content}>
-        <Text style={styles.label}>Device Name</Text>
-        <TextInput
-          style={styles.input}
-          value={deviceName}
-          onChangeText={setDeviceName}
-          placeholder="Enter device name"
-          placeholderTextColor="#999"
-        />
-
-        <Text style={styles.label}>Select Mode</Text>
-        
-        <TouchableOpacity
-          style={[
-            styles.modeButton,
-            selectedMode === 'parent' && styles.modeButtonSelected,
-          ]}
-          onPress={() => setSelectedMode('parent')}
-        >
-          <Ionicons
-            name="person"
-            size={40}
-            color={selectedMode === 'parent' ? '#fff' : '#007AFF'}
+        <View style={styles.content}>
+          <Text style={styles.label}>Device Name</Text>
+          <TextInput
+            style={styles.input}
+            value={deviceName}
+            onChangeText={setDeviceName}
+            placeholder="Enter device name"
+            placeholderTextColor="#999"
           />
-          <View style={styles.modeTextContainer}>
-            <Text
-              style={[
-                styles.modeTitle,
-                selectedMode === 'parent' && styles.modeTextSelected,
-              ]}
-            >
-              Parent Mode
-            </Text>
-            <Text
-              style={[
-                styles.modeDescription,
-                selectedMode === 'parent' && styles.modeTextSelected,
-              ]}
-            >
-              Monitor child devices
-            </Text>
-          </View>
-          {selectedMode === 'parent' && (
-            <Ionicons name="checkmark-circle" size={24} color="#fff" />
-          )}
-        </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.modeButton,
-            selectedMode === 'child' && styles.modeButtonSelected,
-          ]}
-          onPress={() => setSelectedMode('child')}
-        >
-          <Ionicons
-            name="phone-portrait"
-            size={40}
-            color={selectedMode === 'child' ? '#fff' : '#007AFF'}
-          />
-          <View style={styles.modeTextContainer}>
-            <Text
-              style={[
-                styles.modeTitle,
-                selectedMode === 'child' && styles.modeTextSelected,
-              ]}
-            >
-              Child Mode
-            </Text>
-            <Text
-              style={[
-                styles.modeDescription,
-                selectedMode === 'child' && styles.modeTextSelected,
-              ]}
-            >
-              Share location & data with parents
-            </Text>
-          </View>
+          <Text style={styles.label}>Select Mode</Text>
+          
+          <TouchableOpacity
+            style={[
+              styles.modeButton,
+              selectedMode === 'parent' && styles.modeButtonSelected,
+            ]}
+            onPress={() => setSelectedMode('parent')}
+          >
+            <Ionicons
+              name="person"
+              size={40}
+              color={selectedMode === 'parent' ? '#fff' : '#007AFF'}
+            />
+            <View style={styles.modeTextContainer}>
+              <Text
+                style={[
+                  styles.modeTitle,
+                  selectedMode === 'parent' && styles.modeTextSelected,
+                ]}
+              >
+                Parent Mode
+              </Text>
+              <Text
+                style={[
+                  styles.modeDescription,
+                  selectedMode === 'parent' && styles.modeTextSelected,
+                ]}
+              >
+                Monitor child devices
+              </Text>
+            </View>
+            {selectedMode === 'parent' && (
+              <Ionicons name="checkmark-circle" size={24} color="#fff" />
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.modeButton,
+              selectedMode === 'child' && styles.modeButtonSelected,
+            ]}
+            onPress={() => setSelectedMode('child')}
+          >
+            <Ionicons
+              name="phone-portrait"
+              size={40}
+              color={selectedMode === 'child' ? '#fff' : '#007AFF'}
+            />
+            <View style={styles.modeTextContainer}>
+              <Text
+                style={[
+                  styles.modeTitle,
+                  selectedMode === 'child' && styles.modeTextSelected,
+                ]}
+              >
+                Child Mode
+              </Text>
+              <Text
+                style={[
+                  styles.modeDescription,
+                  selectedMode === 'child' && styles.modeTextSelected,
+                ]}
+              >
+                Share location & data with parents
+              </Text>
+            </View>
+            {selectedMode === 'child' && (
+              <Ionicons name="checkmark-circle" size={24} color="#fff" />
+            )}
+          </TouchableOpacity>
+
           {selectedMode === 'child' && (
-            <Ionicons name="checkmark-circle" size={24} color="#fff" />
+            <View style={styles.parentIdContainer}>
+              <Text style={styles.label}>Parent Device ID</Text>
+              <TextInput
+                style={styles.input}
+                value={parentDeviceId}
+                onChangeText={setParentDeviceId}
+                placeholder="Enter parent device ID"
+                placeholderTextColor="#999"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Text style={styles.helpText}>
+                Get this ID from the parent device's pairing screen
+              </Text>
+            </View>
           )}
-        </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.continueButton,
-            (!selectedMode || registering) && styles.continueButtonDisabled,
-          ]}
-          onPress={handleRegister}
-          disabled={!selectedMode || registering}
-        >
-          {registering ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.continueButtonText}>Continue</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-    </View>
+          <TouchableOpacity
+            style={[
+              styles.continueButton,
+              (!selectedMode || registering) && styles.continueButtonDisabled,
+            ]}
+            onPress={handleRegister}
+            disabled={!selectedMode || registering}
+          >
+            {registering ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.continueButtonText}>Continue</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -234,6 +267,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   header: {
     alignItems: 'center',
@@ -301,6 +337,20 @@ const styles = StyleSheet.create({
   },
   modeTextSelected: {
     color: '#fff',
+  },
+  parentIdContainer: {
+    marginTop: 16,
+    padding: 16,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#007AFF',
+  },
+  helpText: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 8,
+    fontStyle: 'italic',
   },
   continueButton: {
     backgroundColor: '#007AFF',
