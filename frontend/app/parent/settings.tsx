@@ -118,6 +118,20 @@ export default function ParentSettings() {
           </View>
         </View>
 
+        {/* Device Pairing */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Device Management</Text>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => router.push('/parent/pair-device')}
+          >
+            <Ionicons name="link-outline" size={24} color="#007AFF" />
+            <Text style={[styles.actionText, { color: '#007AFF' }]}>
+              Pair New Child Device
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Actions */}
         <View style={styles.section}>
           <TouchableOpacity style={styles.actionButton} onPress={clearData}>
